@@ -1,14 +1,40 @@
-import { prisma } from "@/lib/prisma";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 
-export async function requireUser() {
-  // TODO(fp3): Thay bằng auth.api.getSession({ headers: await headers() }) của Better Auth
-  const demoUser = await prisma.user.findUnique({
-    where: { email: "demo@financeplanner.local" },
-  });
-
-  if (!demoUser) {
-    throw new Error("Không tìm thấy người dùng demo. Hãy chạy npx prisma db seed.");
+export class UnauthorizedError extends Error {
+  constructor(message = "Chưa đăng nhập") {
+    super(message);
+    this.name = "UnauthorizedError";
   }
+}
 
-  return demoUser;
+export async function getCurrentUser() {
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  return session?.user ?? null;
+}
+
+/**
+ * Dùng trong Server Actions và Route Handlers.
+ * Ném UnauthorizedError nếu chưa có session hợp lệ.
+ */
+export async function requireUser() {
+  const user = await getCurrentUser();
+  if (!user) {
+    throw new UnauthorizedError();
+  }
+  return user;
+}
+
+/**
+ * Dùng trong Server Components (page) yêu cầu đăng nhập.
+ */
+export async function requirePageUser() {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+  return user;
 }

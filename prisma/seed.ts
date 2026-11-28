@@ -6,6 +6,7 @@ import {
   PrismaClient,
   TransactionType,
 } from "../src/generated/prisma/client";
+import { auth } from "../src/lib/auth";
 
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL!,
@@ -20,16 +21,35 @@ function daysAgo(days: number): Date {
 }
 
 async function main() {
-  const demoUser = await prisma.user.upsert({
+  const DEMO_EMAIL = "demo@financeplanner.com";
+  const DEMO_PASSWORD = "Demo123456!";
+
+  // Xóa user cũ demo@financeplanner.local nếu còn từ fp1
+  await prisma.user.deleteMany({
     where: { email: "demo@financeplanner.local" },
-    update: { name: "Demo User" },
-    create: {
-      id: "demo-user-01",
-      name: "Demo User",
-      email: "demo@financeplanner.local",
-      emailVerified: true,
-    },
   });
+
+  let demoUser = await prisma.user.findUnique({
+    where: { email: DEMO_EMAIL },
+    include: { accounts: true },
+  });
+
+  if (!demoUser || demoUser.accounts.length === 0) {
+    if (demoUser) {
+      await prisma.user.delete({ where: { id: demoUser.id } });
+    }
+    await auth.api.signUpEmail({
+      body: {
+        name: "Demo User",
+        email: DEMO_EMAIL,
+        password: DEMO_PASSWORD,
+      },
+    });
+    demoUser = await prisma.user.findUniqueOrThrow({
+      where: { email: DEMO_EMAIL },
+      include: { accounts: true },
+    });
+  }
 
   // Xóa dữ liệu cũ của user demo để chạy seed nhiều lần không bị trùng
   await prisma.transaction.deleteMany({ where: { userId: demoUser.id } });

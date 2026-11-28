@@ -1,17 +1,21 @@
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth-user";
+import { requirePageUser } from "@/lib/auth-user";
 import {
-  PRIORITY_LABELS,
   calculateSummary,
-  calculateWishlistProgress,
   formatVND,
+  getMonthlyComparison,
+  getMonthlyExpenseBreakdown,
 } from "@/lib/finance";
 import {
   buildTransactionWhere,
   parseTransactionFilters,
   type RawSearchParams,
 } from "@/lib/filters";
+import { CsvActions } from "@/components/csv-actions";
+import { ExpensePieChart } from "@/components/expense-pie-chart";
+import { MilestoneNotifier } from "@/components/milestone-notifier";
+import { MonthlyComparisonChart } from "@/components/monthly-comparison-chart";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TransactionFilters } from "@/components/transaction-filters";
 import {
@@ -19,7 +23,9 @@ import {
   type SerializableTransaction,
 } from "@/components/transaction-form-dialog";
 import { TransactionTable } from "@/components/transaction-table";
-import { Badge } from "@/components/ui/badge";
+import { UserMenu } from "@/components/user-menu";
+import type { SerializableWishlistItem } from "@/components/wishlist-form-dialog";
+import { WishlistSection } from "@/components/wishlist-section";
 import {
   Card,
   CardContent,
@@ -27,7 +33,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 
 function toDateInputValue(date: Date): string {
   const y = date.getFullYear();
@@ -42,7 +47,7 @@ async function DashboardContent({
   searchParams: Promise<RawSearchParams>;
 }) {
   const [user, resolvedSearchParams] = await Promise.all([
-    requireUser(),
+    requirePageUser(),
     searchParams,
   ]);
 
@@ -53,7 +58,7 @@ async function DashboardContent({
     await Promise.all([
       prisma.transaction.findMany({
         where: { userId: user.id },
-        select: { amount: true, type: true },
+        select: { amount: true, type: true, category: true, date: true },
       }),
       prisma.transaction.findMany({
         where,
@@ -65,7 +70,11 @@ async function DashboardContent({
       }),
     ]);
 
+  const now = new Date();
+  const monthLabel = `tháng ${now.getMonth() + 1}/${now.getFullYear()}`;
   const { totalIncome, totalExpense, balance } = calculateSummary(allTransactions);
+  const expenseSlices = getMonthlyExpenseBreakdown(allTransactions, now);
+  const monthlyReport = getMonthlyComparison(allTransactions, 6, now);
 
   const serializedTransactions: SerializableTransaction[] =
     filteredTransactions.map((tx) => ({
@@ -77,8 +86,37 @@ async function DashboardContent({
       date: toDateInputValue(tx.date),
     }));
 
+  const serializedWishlist: SerializableWishlistItem[] = wishlistItems.map(
+    (item) => ({
+      id: item.id,
+      name: item.name,
+      cost: item.cost,
+      priority: item.priority,
+    })
+  );
+
   return (
     <div className="space-y-6">
+      <MilestoneNotifier
+        userId={user.id}
+        balance={balance}
+        items={serializedWishlist}
+      />
+
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Finance Planner</h1>
+          <p className="text-sm text-muted-foreground">
+            Xin chào,{" "}
+            <span className="font-medium text-foreground">{user.name}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <UserMenu name={user.name} email={user.email} />
+          <ThemeToggle />
+        </div>
+      </header>
+
       <section className="grid gap-4 md:grid-cols-3">
         <Card className="border-primary/40">
           <CardHeader className="pb-2">
@@ -123,6 +161,8 @@ async function DashboardContent({
         </Card>
       </section>
 
+      <MonthlyComparisonChart report={monthlyReport} />
+
       <section className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
@@ -133,7 +173,10 @@ async function DashboardContent({
                 giao dịch
               </CardDescription>
             </div>
-            <TransactionFormDialog />
+            <div className="flex flex-wrap items-center gap-2">
+              <CsvActions />
+              <TransactionFormDialog />
+            </div>
           </CardHeader>
 
           <CardContent className="space-y-4">
@@ -142,32 +185,10 @@ async function DashboardContent({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Wishlist mục tiêu</CardTitle>
-            <CardDescription>Tiến độ dựa trên số dư hiện tại</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {wishlistItems.map((item) => {
-              const progress = calculateWishlistProgress(balance, item.cost);
-              return (
-                <div key={item.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium">{item.name}</span>
-                    <Badge variant="outline">
-                      {PRIORITY_LABELS[item.priority]}
-                    </Badge>
-                  </div>
-                  <Progress value={progress} aria-label={`Tiến độ ${item.name}`} />
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>{progress}%</span>
-                    <span>{formatVND(item.cost)}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+        <div className="space-y-6">
+          <ExpensePieChart data={expenseSlices} monthLabel={monthLabel} />
+          <WishlistSection items={serializedWishlist} balance={balance} />
+        </div>
       </section>
     </div>
   );
@@ -180,16 +201,6 @@ export default function HomePage({
 }) {
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      <header className="flex items-center justify-between border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Finance Planner</h1>
-          <p className="text-sm text-muted-foreground">
-            Quản lý thu chi và tiết kiệm mục tiêu cá nhân
-          </p>
-        </div>
-        <ThemeToggle />
-      </header>
-
       <Suspense
         fallback={
           <div className="py-12 text-center text-sm text-muted-foreground">

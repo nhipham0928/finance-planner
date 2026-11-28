@@ -64,3 +64,42 @@ export function parseTransactionFormData(formData: FormData) {
     data: result.data,
   };
 }
+
+export const wishlistSchema = z.object({
+  name: z
+    .string({ error: "Vui lòng nhập tên món đồ" })
+    .trim()
+    .min(1, { error: "Tên món đồ không được để trống" })
+    .max(100, { error: "Tên món đồ tối đa 100 ký tự" }),
+  cost: z.coerce
+    .number({ error: "Giá không hợp lệ" })
+    .int({ error: "Giá phải là số nguyên (VND)" })
+    .positive({ error: "Giá phải lớn hơn 0" }),
+  priority: z.enum(PRIORITIES, {
+    error: "Mức ưu tiên không hợp lệ",
+  }),
+});
+
+export type WishlistInput = z.infer<typeof wishlistSchema>;
+
+export function parseWishlistFormData(formData: FormData) {
+  const raw = {
+    name: formData.get("name"),
+    cost: formData.get("cost"),
+    priority: formData.get("priority"),
+  };
+
+  const result = wishlistSchema.safeParse(raw);
+  if (!result.success) {
+    const flattened = z.flattenError(result.error);
+    return {
+      success: false as const,
+      fieldErrors: flattened.fieldErrors,
+    };
+  }
+
+  return {
+    success: true as const,
+    data: result.data,
+  };
+}

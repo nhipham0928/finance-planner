@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { calculateSummary, calculateWishlistProgress } from "@/lib/finance";
+import {
+  calculateSummary,
+  calculateWishlistProgress,
+  evaluateSavingsMilestones,
+  getMonthlyExpenseBreakdown,
+} from "@/lib/finance";
 import { getDateRange, parseTransactionFilters } from "@/lib/filters";
-import { transactionSchema } from "@/lib/validations";
+import { transactionSchema, wishlistSchema } from "@/lib/validations";
 
 describe("calculateSummary", () => {
   it("tính đúng tổng thu, tổng chi và số dư", () => {
@@ -101,5 +106,79 @@ describe("transactionSchema (Zod 4)", () => {
     });
 
     expect(decimal.success).toBe(false);
+  });
+});
+
+describe("evaluateSavingsMilestones", () => {
+  const items = [{ id: "w1", name: "Chiếc laptop mới", cost: 10000000 }];
+
+  it("báo đúng mốc 50% khi số dư đạt 50% và không lặp lại ở lần kiểm tra sau", () => {
+    const first = evaluateSavingsMilestones(5000000, items, new Set());
+    expect(first.notifications).toHaveLength(1);
+    expect(first.notifications[0].milestone).toBe(50);
+    expect(first.notifications[0].message).toContain("50%");
+
+    const second = evaluateSavingsMilestones(
+      5500000,
+      items,
+      new Set(first.newKeys)
+    );
+    expect(second.notifications).toHaveLength(0);
+  });
+
+  it("báo mốc 75% và 100% khi số dư tăng dần qua từng ngưỡng", () => {
+    const at75 = evaluateSavingsMilestones(
+      7500000,
+      items,
+      new Set(["w1:50"])
+    );
+    expect(at75.notifications[0].milestone).toBe(75);
+
+    const at100 = evaluateSavingsMilestones(
+      12000000,
+      items,
+      new Set(["w1:50", "w1:75"])
+    );
+    expect(at100.notifications[0].milestone).toBe(100);
+  });
+
+  it("nhảy thẳng lên 100% thì chỉ phát 1 thông báo 100% và đánh dấu cả 3 mốc đã báo", () => {
+    const res = evaluateSavingsMilestones(15000000, items, new Set());
+    expect(res.notifications).toHaveLength(1);
+    expect(res.notifications[0].milestone).toBe(100);
+    expect(res.newKeys).toEqual(["w1:50", "w1:75", "w1:100"]);
+  });
+
+  it("không phát thông báo khi số dư âm hoặc bằng 0", () => {
+    const res = evaluateSavingsMilestones(-100000, items, new Set());
+    expect(res.notifications).toHaveLength(0);
+  });
+});
+
+describe("getMonthlyExpenseBreakdown & wishlistSchema", () => {
+  it("chỉ tổng hợp chi tiêu trong tháng hiện tại và tính đúng tỉ lệ phần trăm", () => {
+    const now = new Date(2026, 10, 29); // 29/11/2026
+    const slices = getMonthlyExpenseBreakdown(
+      [
+        { amount: 300000, type: "EXPENSE", category: "FOOD", date: new Date(2026, 10, 10) },
+        { amount: 100000, type: "EXPENSE", category: "TRANSPORT", date: new Date(2026, 10, 12) },
+        { amount: 5000000, type: "INCOME", category: "SALARY", date: new Date(2026, 10, 2) },
+        { amount: 900000, type: "EXPENSE", category: "BILLS", date: new Date(2026, 9, 15) }, // tháng 10
+      ],
+      now
+    );
+
+    expect(slices).toHaveLength(2);
+    expect(slices[0]).toMatchObject({ category: "FOOD", amount: 300000, percentage: 75 });
+    expect(slices[1]).toMatchObject({ category: "TRANSPORT", amount: 100000, percentage: 25 });
+  });
+
+  it("wishlistSchema từ chối giá âm hoặc tên rỗng", () => {
+    expect(
+      wishlistSchema.safeParse({ name: "", cost: -1000, priority: "HIGH" }).success
+    ).toBe(false);
+    expect(
+      wishlistSchema.safeParse({ name: "Tai nghe", cost: "1500000", priority: "LOW" }).success
+    ).toBe(true);
   });
 });
