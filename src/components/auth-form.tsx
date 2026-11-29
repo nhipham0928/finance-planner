@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -94,15 +93,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   return (
     <Card className="w-full max-w-md">
-      <CardHeader className="space-y-1">
-        <CardTitle className="text-2xl">
-          {isRegister ? "Tạo tài khoản" : "Đăng nhập Finance Planner"}
+      <CardHeader className="pb-4 text-center">
+        <CardTitle className="text-center text-2xl font-bold tracking-tight">
+          Finance Planner
         </CardTitle>
-        <CardDescription>
-          {isRegister
-            ? "Bắt đầu theo dõi thu chi và mục tiêu tiết kiệm của bạn"
-            : "Đăng nhập để quản lý giao dịch và wishlist cá nhân"}
-        </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
