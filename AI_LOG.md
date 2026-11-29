@@ -1,15 +1,12 @@
-# AI_LOG - Nhật ký sử dụng AI
-
+# AI_LOG - Nhật ký sử dụng AI — Đồ án cá nhân A: Finance Planner (PHY10615)
 > Mức AI của bài này: Mức 3 (AI cộng tác).
 > Khai báo trung thực không bị trừ điểm. Không khai báo vi phạm liêm chính học thuật.
-
-
-# Nhật ký sử dụng AI (AI_LOG) — Đồ án cá nhân A: Finance Planner (PHY10615)
+ 
 
 * **Sinh viên thực hiện:** Phạm Thị Yến Nhi
 * **Mức độ sử dụng AI:** Mức 3 — Cộng tác với AI (Collaborative AI)
 * **Công cụ sử dụng chính:** Gemini
-* **Cam kết liêm chính học thuật:** Tôi cam kết khai báo trung thực toàn bộ quá trình sử dụng công cụ AI trong đồ án này và không vi phạm liêm chính học thuật. Mọi đoạn mã do AI gợi ý đều được tôi đọc hiểu, tự tích hợp, kiểm chứng trực tiếp trên máy local/production và chịu trách nhiệm hoàn toàn về sản phẩm cuối cùng.
+* **Cam kết liêm chính học thuật:** Em cam kết khai báo trung thực toàn bộ quá trình sử dụng công cụ AI trong đồ án này và không vi phạm liêm chính học thuật. Mọi đoạn mã do AI gợi ý đều được em đọc hiểu, tự tích hợp, kiểm chứng trực tiếp trên máy local/production và chịu trách nhiệm hoàn toàn về sản phẩm cuối cùng.
 
 ---
 
