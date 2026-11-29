@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { CelestialBackground } from "@/components/celestial-background";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,7 +34,8 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <CelestialBackground />
+          <div className="relative z-10 min-h-screen">{children}</div>
           <Toaster richColors position="top-right" />
         </ThemeProvider>
       </body>
