@@ -98,6 +98,10 @@
     @apply border-border outline-ring/50;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     @apply text-foreground min-h-screen antialiased;
     background: linear-gradient(180deg, #d7ebfc 0%, #eaf4fd 48%, #f4f9fe 100%);
